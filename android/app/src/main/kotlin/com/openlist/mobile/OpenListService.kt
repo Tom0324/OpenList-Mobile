@@ -188,22 +188,11 @@ class OpenListService : Service(), OpenList.Listener {
      * Start periodic database synchronization task
      */
     private fun startDatabaseSyncTask() {
-        stopDatabaseSyncTask() // Stop any existing task first
-        
-        mDbSyncJob = mScope.launch(Dispatchers.IO) {
-            while (isActive && isRunning) {
-                try {
-                    delay(DB_SYNC_INTERVAL)
-                    if (isRunning && OpenList.isRunning()) {
-                        Log.d(TAG, "Performing periodic database sync")
-                        OpenList.forceDatabaseSync()
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error during periodic database sync", e)
-                }
-            }
-        }
-        Log.d(TAG, "Database sync task started")
+        // PATCH: disable periodic WAL checkpoint.
+        // It can collide with WebDAV PROPFIND and storage writes, causing
+        // SQLITE_BUSY and HTTP 500 while the service is actively serving files.
+        stopDatabaseSyncTask()
+        Log.d(TAG, "Periodic database sync disabled by dbfix")
     }
 
     /**
@@ -219,16 +208,10 @@ class OpenListService : Service(), OpenList.Listener {
      * Force immediate database synchronization
      */
     fun forceImmediateDbSync() {
-        mScope.launch(Dispatchers.IO) {
-            try {
-                if (isRunning && OpenList.isRunning()) {
-                    Log.d(TAG, "Performing immediate database sync")
-                    OpenList.forceDatabaseSync()
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error during immediate database sync", e)
-            }
-        }
+        // PATCH: disable automatic immediate WAL checkpoint from Activity
+        // lifecycle callbacks. SQLite WAL is already crash-safe; forcing a
+        // TRUNCATE checkpoint while WebDAV is active can lock the database.
+        Log.d(TAG, "Immediate database sync disabled by dbfix")
     }
 
     /**

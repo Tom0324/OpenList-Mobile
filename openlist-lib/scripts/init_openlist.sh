@@ -1,7 +1,11 @@
 #!/bin/bash
 
 GIT_REPO="https://github.com/OpenListTeam/OpenList.git"
-TAG_NAME=$(git -c 'versionsort.suffix=-' ls-remote --exit-code --refs --sort='version:refname' --tags $GIT_REPO | tail -n 1 | cut -d'/' -f3)
+if [ -n "$OPENLIST_TAG" ]; then
+  TAG_NAME="$OPENLIST_TAG"
+else
+  TAG_NAME=$(cat ../../openlist_version)
+fi
 
 echo "OpenList - ${TAG_NAME}"
 rm -rf ./src

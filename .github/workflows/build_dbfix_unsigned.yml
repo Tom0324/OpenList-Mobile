@@ -1,0 +1,79 @@
+name: Build OpenList Mobile DBFix Unsigned
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build unsigned APK from source
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r25c
+
+      - uses: gradle/gradle-build-action@v3
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.7'
+
+      - name: Init OpenList source and frontend
+        env:
+          OPENLIST_TAG: v4.2.9
+          OPENLIST_WEB_TAG: v4.2.9
+        run: |
+          cd $GITHUB_WORKSPACE/openlist-lib/scripts
+          chmod +x *.sh
+          ./init_openlist.sh
+          ./init_web.sh
+
+      - name: Build OpenList Android AAR
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          OPENLIST_VERSION: v4.2.9
+          OPENLIST_WEB_VERSION: v4.2.9
+          OPENLIST_GIT_COMMIT: 0497ee8
+          OPENLIST_BUILT_AT: "2026-10-25 17:06:46 +0000"
+          OPENLIST_GIT_AUTHOR: The OpenList Projects Contributors <noreply@oplist.org>
+        run: |
+          cd $GITHUB_WORKSPACE/openlist-lib/scripts
+          chmod +x *.sh
+          ./init_gomobile.sh
+          ./gobind.sh
+
+      - name: Verify dbfix patch and AAR
+        run: |
+          grep -n "Periodic database sync disabled by dbfix" android/app/src/main/kotlin/com/openlist/mobile/OpenListService.kt
+          grep -n "Immediate database sync disabled by dbfix" android/app/src/main/kotlin/com/openlist/mobile/OpenListService.kt
+          ls -lh android/app/libs/*.aar
+
+      - name: Build unsigned APK
+        env:
+          BUILD_VERSION_NAME: v4.2.9-dbfix-20261127
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+
+      - name: Upload unsigned APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenList-Mobile-v4.2.9-dbfix-unsigned
+          path: build/app/outputs/apk/release/*.apk
+          retention-days: 30

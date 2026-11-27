@@ -68,10 +68,21 @@ fetch_release_info() {
 }
 
 # Get release info from GitHub API with retries
-echo "Fetching latest release information..."
-if ! fetch_release_info; then
-    echo "Error: Failed to fetch release info from GitHub API"
-    exit 1
+if [ -n "$OPENLIST_WEB_TAG" ]; then
+    echo "Fetching frontend release information for $OPENLIST_WEB_TAG..."
+    RELEASE_INFO=$(curl -fsSL --max-time 15 \
+        -H "Accept: application/vnd.github.v3+json" \
+        "https://api.github.com/repos/OpenListTeam/OpenList-Frontend/releases/tags/${OPENLIST_WEB_TAG}")
+    if [ -z "$RELEASE_INFO" ]; then
+        echo "Error: Failed to fetch frontend release info for $OPENLIST_WEB_TAG"
+        exit 1
+    fi
+else
+    echo "Fetching latest release information..."
+    if ! fetch_release_info; then
+        echo "Error: Failed to fetch release info from GitHub API"
+        exit 1
+    fi
 fi
 
 # Parse download URL with better pattern matching
